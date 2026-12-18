@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duel — a card duel against the Keeper</title>
+<style>
+  :root{
+    --ink:#f5ead2; --ink-dim:#cbbd9a; --gold:#e8b64c; --gold-2:#ffdf8e;
+    --ember:#ff6a3d; --tide:#3db6ff; --grove:#5fd06a; --storm:#b78cff;
+    --panel:rgba(10,18,26,.78); --panel-line:rgba(232,182,76,.45);
+    --card-w:150px; --card-h:212px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; user-select:none;}
+  html,body{height:100%;}
+  html{background:#081018;}
+  body{min-height:100vh;}
+  body{
+    font-family:"Segoe UI", "Trebuchet MS", Verdana, sans-serif; color:var(--ink);
+    background:
+      radial-gradient(1100px 520px at 50% -8%, rgba(255,140,60,.30), transparent 60%),
+      radial-gradient(900px 700px at 12% 110%, rgba(40,120,180,.35), transparent 60%),
+      radial-gradient(900px 700px at 88% 110%, rgba(90,50,160,.32), transparent 60%),
+      linear-gradient(180deg,#0a1420 0%, #0d2436 46%, #081018 100%);
+    overflow:hidden;
+  }
+  #app{height:100vh; max-width:1280px; margin:0 auto; display:flex; flex-direction:column; padding:6px 14px 8px; position:relative;}
+  /* felt table */
+  #table{flex:1; display:flex; flex-direction:column; border-radius:26px; padding:8px 16px 10px; position:relative;
+    background:
+      radial-gradient(760px 340px at 50% 44%, rgba(255,190,90,.13), transparent 65%),
+      radial-gradient(closest-side at 50% 46%, #175263 0%, #0f3d4e 55%, #0a2b3a 100%);
+    box-shadow:inset 0 0 0 3px rgba(232,182,76,.55), inset 0 0 0 9px rgba(60,32,10,.85), inset 0 0 90px rgba(0,0,0,.65), 0 18px 50px rgba(0,0,0,.6);
+  }
+  #table::before{content:""; position:absolute; inset:22px; border:2px dashed rgba(245,234,210,.14); border-radius:18px; pointer-events:none;}
+  /* top bar */
+  #topbar{display:flex; align-items:center; gap:10px; height:40px; position:relative; z-index:5;}
+  #logo{font-size:21px; font-weight:900; letter-spacing:3px; color:var(--gold-2); text-shadow:0 2px 0 #6b3d00, 0 0 18px rgba(255,160,60,.55);}
+  #logo .flame{color:var(--ember);}
+  #topbar .spacer{flex:1;}
+  .tbtn{background:linear-gradient(180deg,#23405a,#14293c); color:var(--ink); border:1px solid var(--panel-line);
+    border-radius:9px; padding:6px 14px; font-size:14px; font-weight:700; cursor:pointer;}
+  .tbtn:hover{border-color:var(--gold); color:var(--gold-2);}
+  /* duelist bars */
+  .duelist{display:flex; align-items:center; gap:14px; position:relative; z-index:4;}
+  .portrait{width:74px; height:74px; border-radius:50%; flex:0 0 auto; display:flex; align-items:center; justify-content:center;
+    font-size:38px; background:radial-gradient(circle at 35% 30%, #3d6b8a, #12293c 72%);
+    border:3px solid var(--gold); box-shadow:0 4px 14px rgba(0,0,0,.55), inset 0 0 18px rgba(0,0,0,.5);}
+  .portrait.keeper{background:radial-gradient(circle at 35% 30%, #7a3d8a, #241233 72%);}
+  .portrait.hurt{animation:hurt .45s ease;}
+  @keyframes hurt{0%{transform:translateX(0)}25%{transform:translateX(-7px)}55%{transform:translateX(6px)}80%{transform:translateX(-3px)}100%{transform:translateX(0)}}
+  .who{min-width:250px;}
+  .who .name{font-size:20px; font-weight:900; letter-spacing:1px;}
+  .who .sub{font-size:12.5px; color:var(--ink-dim); letter-spacing:.4px;}
+  .lifebar{width:250px; height:22px; margin-top:4px; background:rgba(0,0,0,.55); border:1.5px solid rgba(245,234,210,.5);
+    border-radius:11px; overflow:hidden; position:relative;}
+  .lifefill{height:100%; background:linear-gradient(90deg,#c62f3b,#ff7a4d); transition:width .55s ease;}
+  .lifefill.low{background:linear-gradient(90deg,#8f1020,#e02a3a);}
+  .lifetext{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:14.5px; font-weight:900;
+    text-shadow:0 1px 3px #000;}
+  .badges{display:flex; gap:8px; margin-top:5px;}
+  .badge{background:var(--panel); border:1px solid var(--panel-line); border-radius:999px; padding:2px 11px; font-size:13.5px; font-weight:800;}
+  .badge.shield{color:#9fd8ff;} .badge.burn{color:#ffb08a;} .badge.focus{color:var(--gold-2);}
+  .energy{display:flex; align-items:center; gap:5px;}
+  .orb{width:21px; height:21px; border-radius:50%; border:2px solid rgba(245,234,210,.55);
+    background:radial-gradient(circle at 35% 30%, #2c4256, #101e2c);}
+  .orb.full{background:radial-gradient(circle at 35% 30%, #ffe9a8, #f59b23 65%, #b95f06); border-color:var(--gold-2);
+    box-shadow:0 0 10px rgba(255,180,60,.8);}
+  .energy .elabel{font-size:13px; font-weight:800; color:var(--gold-2); margin-right:2px;}
+  .deckbox{margin-left:auto; text-align:center; font-size:12.5px; color:var(--ink-dim); font-weight:700;}
+  .deckpile{width:52px; height:72px; margin:0 auto 2px; border-radius:7px; border:2px solid var(--gold);
+    background:repeating-linear-gradient(45deg,#17344c 0 7px,#0f2639 7px 14px); position:relative;
+    box-shadow:3px 3px 0 rgba(0,0,0,.45), 6px 6px 0 rgba(0,0,0,.3);}
+  .deckpile::after{content:"✦"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--gold); font-size:24px;}
+  /* opponent hand */
+  #opp-hand{display:flex; justify-content:center; gap:8px; flex:1; min-height:96px; align-items:flex-start; padding-top:2px;}
+  .cardback{width:66px; height:94px; border-radius:9px; border:2.5px solid var(--gold); position:relative;
+    background:radial-gradient(circle at 50% 42%, #5a2d7a 0 26%, transparent 27%),
+               repeating-linear-gradient(45deg,#2a1745 0 8px,#1d1033 8px 16px);
+    box-shadow:0 6px 14px rgba(0,0,0,.5); transition:transform .3s ease;}
+  .cardback::after{content:"☾"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--gold-2); font-size:30px;}
+  .cardback:nth-child(odd){transform:rotate(-3deg) translateY(3px);}
+  .cardback:nth-child(even){transform:rotate(3deg);}
+  /* arena */
+  #arena{flex:1; display:flex; gap:14px; align-items:stretch; position:relative; z-index:3; min-height:196px;}
+  #log{width:252px; background:var(--panel); border:1px solid var(--panel-line); border-radius:14px; padding:9px 12px;
+    font-size:13.5px; line-height:1.45; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end;}
+  #log .l-you{color:#a8e6ff;} #log .l-foe{color:#ffc4a3;} #log .l-sys{color:var(--gold-2); font-weight:700;}
+  #stage{flex:1; display:flex; align-items:center; justify-content:center; gap:34px; position:relative;}
+  #versus{width:86px; height:86px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:radial-gradient(circle at 38% 30%, #37586e, #0c1e2e 75%); border:3px solid var(--gold);
+    box-shadow:0 0 26px rgba(232,182,76,.35), inset 0 0 20px rgba(0,0,0,.6); text-align:center;}
+  #versus .round{font-size:11px; letter-spacing:2px; color:var(--ink-dim); font-weight:800;}
+  #versus .rnum{font-size:32px; font-weight:900; color:var(--gold-2); line-height:1;}
+  .played-slot{width:118px; min-height:166px; display:flex; align-items:center; justify-content:center;}
+  .played-slot .empty{width:104px; height:148px; border:2px dashed rgba(245,234,210,.28); border-radius:12px;
+    display:flex; align-items:center; justify-content:center; color:rgba(245,234,210,.45); font-size:12px; font-weight:700; text-align:center; padding:8px;}
+  #turninfo{width:252px; background:var(--panel); border:1px solid var(--panel-line); border-radius:14px; padding:10px 14px;}
+  #turnbanner{font-size:19px; font-weight:900; letter-spacing:.6px; color:var(--gold-2);}
+  #turnhint{font-size:13.5px; color:var(--ink-dim); margin-top:3px; line-height:1.45;}
+  #flow{margin-top:9px; font-size:13.5px; font-weight:800;}
+  #flow .pips{letter-spacing:4px; color:var(--storm); font-size:17px;}
+  #resonance{margin-top:4px; font-size:13.5px; font-weight:800; color:var(--ink-dim);}
+  /* player hand */
+  #hand{display:flex; justify-content:center; align-items:flex-end; gap:10px; min-height:224px; padding-top:6px; position:relative; z-index:4;}
+  .card{width:var(--card-w); height:var(--card-h); border-radius:14px; position:relative; flex:0 0 auto; cursor:pointer;
+    border:3px solid #2b2b2b; color:#1c1710; padding:8px 9px 7px; display:flex; flex-direction:column;
+    box-shadow:0 10px 22px rgba(0,0,0,.55); transition:transform .16s ease, box-shadow .16s ease, filter .16s ease;
+    background:linear-gradient(170deg,#fdf6e0,#f3e3b8 60%,#e8d096);}
+  .card.ember{border-color:#a83c14; background:linear-gradient(170deg,#fff1dd,#ffd9ae 55%,#ffb877);}
+  .card.tide{border-color:#14557f; background:linear-gradient(170deg,#eaf7ff,#bfe6ff 55%,#8fd0f5);}
+  .card.grove{border-color:#2c6e33; background:linear-gradient(170deg,#f0ffe9,#cdeed0 55%,#9fdcab);}
+  .card.storm{border-color:#5b3a96; background:linear-gradient(170deg,#f6efff,#ddc9ff 55%,#bda0f2);}
+  .card.playable:hover, .card.selected{transform:translateY(-20px) scale(1.05); z-index:6;
+    box-shadow:0 22px 34px rgba(0,0,0,.6), 0 0 0 3px var(--gold-2), 0 0 26px rgba(255,200,80,.75);}
+  .card.unplayable{filter:grayscale(.55) brightness(.72); cursor:not-allowed;}
+  .card .cost{position:absolute; top:-11px; left:-11px; width:42px; height:42px; border-radius:50%; z-index:2;
+    background:radial-gradient(circle at 35% 30%, #ffe9a8, #f59b23 62%, #a85404); border:2.5px solid #6b3d00;
+    display:flex; align-items:center; justify-content:center; font-size:23px; font-weight:900; color:#3a2000;
+    box-shadow:0 3px 8px rgba(0,0,0,.5);}
+  .card .key{position:absolute; top:-9px; right:-7px; background:#14293c; color:var(--gold-2); border:1.5px solid var(--gold);
+    border-radius:6px; font-size:12px; font-weight:900; padding:1px 7px; z-index:2;}
+  .card .cname{font-size:16.5px; font-weight:900; line-height:1.12; padding-left:26px; min-height:37px;}
+  .card .art{height:74px; border-radius:9px; margin:3px 0 6px; position:relative; overflow:hidden;
+    display:flex; align-items:center; justify-content:center; border:2px solid rgba(0,0,0,.35);}
+  .card.ember .art{background:radial-gradient(circle at 50% 88%, #ffd23d, #ff6a3d 45%, #8f1d05 88%);}
+  .card.tide .art{background:radial-gradient(circle at 50% 10%, #bfefff, #2e8fd6 50%, #0b3a63 92%);}
+  .card.grove .art{background:radial-gradient(circle at 50% 88%, #d8ffb0, #4fae57 48%, #17451f 92%);}
+  .card.storm .art{background:radial-gradient(circle at 50% 12%, #e6d4ff, #8a5fd6 50%, #2c1454 94%);}
+  .card .art .glyph{font-size:52px; color:rgba(255,255,255,.94); text-shadow:0 3px 8px rgba(0,0,0,.55); line-height:1;}
+  .card .suitline{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:900; letter-spacing:1.6px; text-transform:uppercase;}
+  .suitdot{width:15px; height:15px; border-radius:50%; border:2px solid rgba(0,0,0,.45); display:inline-block; flex:0 0 auto;}
+  .ember .suitdot{background:var(--ember);} .tide .suitdot{background:var(--tide);}
+  .grove .suitdot{background:var(--grove);} .storm .suitdot{background:var(--storm);}
+  .card .ctext{font-size:13.5px; line-height:1.3; margin-top:3px; font-weight:600;}
+  .card .ctext b{font-size:15px;}
+  .card.mini{width:118px; height:166px; cursor:default; padding:6px 7px;}
+  .card.mini .cname{font-size:13.5px; min-height:30px; padding-left:20px;}
+  .card.mini .art{height:52px;} .card.mini .art .glyph{font-size:38px;}
+  .card.mini .ctext{font-size:11.5px;} .card.mini .cost{width:34px; height:34px; font-size:19px;}
+  .card.slam{animation:slam .38s cubic-bezier(.2,1.6,.4,1);}
+  @keyframes slam{0%{transform:scale(1.7) rotate(-6deg); opacity:0;}100%{transform:scale(1) rotate(0); opacity:1;}}
+  .card.dealt{animation:deal .4s ease backwards;}
+  @keyframes deal{from{transform:translateY(46px) rotate(4deg); opacity:0;}to{transform:none; opacity:1;}}
+  /* end turn */
+  #endturn{background:linear-gradient(180deg,#ffb03d,#e07b12); color:#331b00; border:2.5px solid #ffe1a0; border-radius:14px;
+    font-size:19px; font-weight:900; padding:13px 26px; cursor:pointer; box-shadow:0 8px 20px rgba(0,0,0,.5), 0 0 18px rgba(255,170,60,.45);
+    letter-spacing:.5px;}
+  #endturn:hover:not(:disabled){filter:brightness(1.1);}
+  #endturn:disabled{filter:grayscale(.7) brightness(.65); cursor:not-allowed; box-shadow:none;}
+  #endturn small{display:block; font-size:11px; font-weight:800; letter-spacing:1.5px;}
+  /* floating numbers */
+  #floaters{position:absolute; inset:0; pointer-events:none; z-index:30; overflow:hidden;}
+  .floater{position:absolute; font-size:34px; font-weight:900; text-shadow:0 2px 6px #000; animation:floatup 1.15s ease forwards;}
+  @keyframes floatup{0%{transform:translateY(8px) scale(.7); opacity:0;}18%{opacity:1; transform:translateY(0) scale(1.15);}
+    100%{transform:translateY(-64px) scale(1); opacity:0;}}
+  /* overlays */
+  .overlay{position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(820px 500px at 50% 38%, rgba(20,40,60,.55), rgba(4,10,16,.88)); border-radius:26px;}
+  .overlay.hidden{display:none;}
+  .panel{background:linear-gradient(180deg, rgba(18,34,50,.96), rgba(10,20,32,.97)); border:2.5px solid var(--gold);
+    border-radius:22px; padding:30px 44px; text-align:center; max-width:760px; box-shadow:0 30px 70px rgba(0,0,0,.7);}
+  .gametitle{font-size:64px; font-weight:900; letter-spacing:5px; line-height:1.02;
+    background:linear-gradient(180deg,#fff3c4,#ffb03d 55%,#ff6a3d); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 3px 0 rgba(90,40,0,.9)) drop-shadow(0 0 24px rgba(255,150,50,.45));}
+  .subtitle{font-size:17px; color:var(--ink-dim); margin:8px 0 4px; letter-spacing:.4px;}
+  .suits-row{display:flex; justify-content:center; gap:26px; margin:16px 0 6px; font-size:14.5px; font-weight:800;}
+  .suits-row span{display:flex; align-items:center; gap:7px;}
+  .diffrow{display:flex; justify-content:center; gap:12px; margin:18px 0 6px;}
+  .diff{background:#16293d; color:var(--ink); border:2px solid rgba(245,234,210,.35); border-radius:13px; padding:10px 20px;
+    font-size:16px; font-weight:900; cursor:pointer;}
+  .diff small{display:block; font-size:12px; color:var(--ink-dim); font-weight:700; margin-top:2px;}
+  .diff.sel{border-color:var(--gold); background:#2a3d20; color:var(--gold-2); box-shadow:0 0 16px rgba(255,190,80,.4);}
+  .bigbtn{background:linear-gradient(180deg,#ffb03d,#e07b12); color:#331b00; border:2.5px solid #ffe1a0; border-radius:15px;
+    font-size:23px; font-weight:900; padding:14px 46px; cursor:pointer; margin-top:16px; letter-spacing:1px;
+    box-shadow:0 10px 26px rgba(0,0,0,.55), 0 0 24px rgba(255,170,60,.5);}
+  .bigbtn:hover{filter:brightness(1.1);}
+  .keys{margin-top:16px; font-size:13.5px; color:var(--ink-dim); line-height:1.7;}
+  .keys b{color:var(--ink); background:#1d3349; border:1px solid rgba(245,234,210,.4); border-radius:5px; padding:0 7px;}
+  .endtitle{font-size:62px; font-weight:900; letter-spacing:4px;}
+  .endtitle.win{color:#8dff9a; text-shadow:0 0 30px rgba(80,255,120,.55), 0 3px 0 #14501f;}
+  .endtitle.lose{color:#ff7a6a; text-shadow:0 0 30px rgba(255,80,60,.55), 0 3px 0 #5c1408;}
+  .endstats{display:flex; justify-content:center; gap:34px; margin:18px 0 4px; font-size:16px;}
+  .endstats .num{font-size:32px; font-weight:900; color:var(--gold-2); display:block;}
+  .helpgrid{text-align:left; font-size:15px; line-height:1.55; margin-top:12px;}
+  .helpgrid li{margin:6px 0 6px 20px;}
+  .helpgrid b{color:var(--gold-2);}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="logo"><span class="flame">♨</span> EMBERFALL DUEL</div>
+    <div class="spacer"></div>
+    <button class="tbtn" id="btn-help">? How to play</button>
+    <button class="tbtn" id="btn-sound">♪ Sound on</button>
+    <button class="tbtn" id="btn-restart">↻ New duel</button>
+  </div>
+
+  <div id="table">
+    <!-- opponent -->
+    <div class="duelist" id="opp-bar">
+      <div class="portrait keeper" id="opp-portrait">☾</div>
+      <div class="who">
+        <div class="name">THE KEEPER <span style="color:var(--storm); font-size:14px;" id="opp-diff"></span></div>
+        <div class="lifebar"><div class="lifefill" id="opp-life-fill"></div><div class="lifetext" id="opp-life-text"></div></div>
+        <div class="badges" id="opp-badges"></div>
+      </div>
+      <div id="opp-hand" aria-label="Opponent hand"></div>
+      <div>
+        <div class="energy" id="opp-energy"></div>
+        <div class="deckbox" style="margin-top:8px;"><div class="deckpile"></div><span id="opp-deck"></span></div>
+      </div>
+    </div>
+
+    <!-- arena -->
+    <div id="arena">
+      <div id="log" aria-live="polite"></div>
+      <div id="stage">
+        <div class="played-slot" id="slot-foe"></div>
+        <div id="versus"><div class="round">ROUND</div><div class="rnum" id="round-num">1</div></div>
+        <div class="played-slot" id="slot-you"></div>
+      </div>
+      <div id="turninfo">
+        <div id="turnbanner">Your move</div>
+        <div id="turnhint">Click a glowing card — or press its number key — to play it.</div>
+        <div id="flow">Flow <span class="pips" id="flow-pips">○○○</span><br><span style="color:var(--ink-dim); font-weight:700; font-size:12.5px;">3 cards in a turn = +1 energy</span></div>
+        <div id="resonance">Resonance: —</div>
+      </div>
+    </div>
+
+    <!-- player -->
+    <div class="duelist" id="you-bar">
+      <div class="portrait" id="you-portrait">♨</div>
+      <div class="who">
+        <div class="name">YOU, THE SPARKBINDER</div>
+        <div class="lifebar"><div class="lifefill" id="you-life-fill"></div><div class="lifetext" id="you-life-text"></div></div>
+        <div class="badges" id="you-badges"></div>
+      </div>
+      <div>
+        <div class="energy" id="you-energy"></div>
+        <div style="font-size:12.5px; color:var(--ink-dim); font-weight:700; margin-top:5px;" id="you-deck"></div>
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <button id="endturn">END TURN<small>SPACE / E</small></button>
+    </div>
+    <div id="hand" aria-label="Your hand"></div>
+
+    <div id="floaters"></div>
+
+    <!-- title -->
+    <div class="overlay" id="title-screen">
+      <div class="panel">
+        <div class="gametitle">EMBERFALL<br>DUEL</div>
+        <div class="subtitle">Out-duel <b style="color:var(--storm)">the Keeper</b> with a hand of living suits.<br>
+          Chain the same suit for <b style="color:var(--gold-2)">Resonance</b> (+2 power), play 3 cards for <b style="color:var(--storm)">Flow</b> (+1 energy), and bring 30 life to zero.</div>
+        <div class="suits-row">
+          <span><i class="suitdot" style="background:var(--ember)"></i>♨ EMBER · damage</span>
+          <span><i class="suitdot" style="background:var(--tide)"></i>≈ TIDE · shield &amp; draw</span>
+          <span><i class="suitdot" style="background:var(--grove)"></i>❧ GROVE · heal &amp; grow</span>
+          <span><i class="suitdot" style="background:var(--storm)"></i>ϟ STORM · tricks</span>
+        </div>
+        <div class="diffrow" id="diffrow">
+          <button class="diff" data-diff="apprentice">APPRENTICE<small>Keeper · 26 life</small></button>
+          <button class="diff sel" data-diff="adept">ADEPT<small>Keeper · 30 life</small></button>
+          <button class="diff" data-diff="archon">ARCHON<small>Keeper · 36 life, sharp</small></button>
+        </div>
+        <button class="bigbtn" id="btn-start">▶ &nbsp;BEGIN THE DUEL</button>
+        <div class="keys"><b>1–7</b> play card &nbsp; <b>←→</b> choose &nbsp; <b>Enter</b> play &nbsp; <b>Space</b> end turn &nbsp; <b>H</b> help &nbsp; <b>M</b> mute</div>
+      </div>
+    </div>
+
+    <!-- help -->
+    <div class="overlay hidden" id="help-screen">
+      <div class="panel" style="max-width:680px;">
+        <div style="font-size:34px; font-weight:900; color:var(--gold-2); letter-spacing:2px;">HOW TO PLAY</div>
+        <ul class="helpgrid">
+          <li><b>Goal:</b> reduce the Keeper's life to 0 before yours runs out. Shield absorbs damage first, but leftover shield fades when your turn begins.</li>
+          <li><b>Energy:</b> you refill each turn and gain +1 maximum every round (up to 8). The gold gem is a card's cost.</li>
+          <li><b>Resonance:</b> playing a card whose suit matches your previous card this turn makes its numbers <b>+2</b>.</li>
+          <li><b>Flow:</b> every 3rd card you play in one turn grants <b>+1 energy</b> immediately.</li>
+          <li><b>Burn</b> ticks at the start of the victim's turn. <b>Focus</b> adds damage to your next damaging card. <b>Sap</b> steals next turn's energy.</li>
+          <li><b>Fatigue:</b> drawing from an empty deck hurts — finish the duel before your deck does.</li>
+          <li>Keys: <b>1–7</b> play · <b>←→ + Enter</b> choose · <b>Space/E</b> end turn · <b>H</b> help · <b>M</b> mute · <b>R</b> restart.</li>
+        </ul>
+        <button class="bigbtn" id="btn-close-help" style="font-size:19px; padding:11px 36px;">BACK TO THE TABLE</button>
+      </div>
+    </div>
+
+    <!-- end -->
+    <div class="overlay hidden" id="end-screen">
+      <div class="panel">
+        <div class="endtitle win" id="end-title">VICTORY</div>
+        <div class="subtitle" id="end-sub">The Keeper's lantern gutters out.</div>
+        <div class="endstats">
+          <div><span class="num" id="st-rounds">–</span>rounds</div>
+          <div><span class="num" id="st-cards">–</span>cards played</div>
+          <div><span class="num" id="st-life">–</span>life left</div>
+          <div><span class="num" id="st-best">–</span>biggest hit</div>
+        </div>
+        <button class="bigbtn" id="btn-again">↻ &nbsp;DUEL AGAIN</button>
+        <div class="keys">press <b>R</b> to restart</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
